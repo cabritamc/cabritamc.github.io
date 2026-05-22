@@ -1,0 +1,767 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, user-scalable=yes">
+    <title>RTP EN TIEMPO REAL · Monitoreo ciudadano</title>
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.0.0-beta3/css/all.min.css">
+    <link href="https://fonts.googleapis.com/css2?family=Inter:opsz,wght@14..32,300;400;500;600;700&display=swap" rel="stylesheet">
+    <style>
+        * { margin:0; padding:0; box-sizing:border-box; }
+        body {
+            font-family: 'Inter', sans-serif;
+            background-color: #f0f2f5;
+            color: #1c1e21;
+            display: flex;
+            flex-direction: column;
+            min-height: 100vh;
+            transition: background-color 0.2s, color 0.2s;
+        }
+        body.dark-mode {
+            background-color: #18191a;
+            color: #e4e6eb;
+        }
+        body.dark-mode .top-bar,
+        body.dark-mode .filters-card,
+        body.dark-mode .unit-card,
+        body.dark-mode .settings-panel,
+        body.dark-mode .empty-message,
+        body.dark-mode .admin-card,
+        body.dark-mode .footer-disclaimer {
+            background-color: #242526;
+            border-color: #3e4042;
+        }
+        body.dark-mode .card-header { background-color: #3a3b3c; border-bottom-color: #4e4f50; }
+        body.dark-mode .tab-btn { color: #b0b3b8; }
+        body.dark-mode .tab-btn.active { background-color: #3a3b3c; color: white; }
+        body.dark-mode .status-chip { background-color: #3a3b3c; color: #e4e6eb; }
+        body.dark-mode .status-chip.active-status { background-color: #ffffff; color: #18191a; }
+        body.dark-mode .info-row i { color: #ffffff; }
+        body.dark-mode .btn-reset { background-color: #3a3b3c; color: white; border: none; }
+        body.dark-mode .filter-group select, body.dark-mode .filter-group input,
+        body.dark-mode .admin-card select, body.dark-mode .admin-card input {
+            background-color: #3a3b3c; border-color: #4e4f50; color: white;
+        }
+        body.dark-mode .form-agregar { background-color: #3a3b3c; }
+        body.dark-mode .admin-panel table, body.dark-mode .admin-card table { color: #e4e6eb; }
+        body.dark-mode .admin-panel td, body.dark-mode .admin-card td { border-bottom-color: #4e4f50; }
+        body.dark-mode .footer-disclaimer { background-color: #1e1f22; border-top-color: #3e4042; }
+        body.dark-mode .route-badge { box-shadow: 0 1px 2px rgba(0,0,0,0.3); }
+        body.dark-mode .admin-tab-btn { color: #e4e6eb; }
+        body.dark-mode .admin-tab-btn.active { background: white; color: black; }
+        body.dark-mode .user-item { border-bottom-color: #4e4f50; }
+
+        :root { --primary-green: #78BE20; --primary-dark: #5a9216; --primary-light: #e2f3cc; --orange-warning: #f39c12; }
+
+        .top-bar {
+            background-color: #ffffff;
+            box-shadow: 0 1px 4px rgba(0,0,0,0.08);
+            position: sticky;
+            top: 0;
+            z-index: 100;
+            padding: 0.6rem 1rem;
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            flex-wrap: wrap;
+            gap: 0.5rem;
+            border-bottom: 1px solid #dddfe2;
+        }
+        .nav-tabs { display: flex; gap: 0.3rem; flex-wrap: wrap; align-items: center; }
+        .tab-btn {
+            background: transparent; border: none; font-size: 0.9rem; font-weight: 600;
+            padding: 0.6rem 1rem; border-radius: 30px; color: #65676b; cursor: pointer;
+            transition: all 0.2s; font-family: inherit; display: flex; align-items: center; gap: 8px;
+        }
+        .tab-btn:hover { background-color: #f0f2f5; color: var(--primary-green); }
+        .tab-btn.active { background-color: var(--primary-light); color: var(--primary-dark); }
+        .app-brand {
+            font-weight: 700; font-size: 1.2rem;
+            background: linear-gradient(135deg, var(--primary-green), var(--primary-dark));
+            -webkit-background-clip: text; background-clip: text; color: transparent;
+            display: flex; align-items: center; gap: 8px;
+        }
+        body.dark-mode .app-brand { background: linear-gradient(135deg, #ffffff, #cccccc); -webkit-background-clip: text; background-clip: text; color: transparent; }
+        .live-clock {
+            background: #f0f2f5; padding: 0.4rem 0.8rem; border-radius: 40px; font-weight: 600;
+            font-size: 0.85rem; font-family: monospace; color: #1c1e21; box-shadow: inset 0 0 0 1px #e4e6eb;
+        }
+        body.dark-mode .live-clock { background: #3a3b3c; color: white; box-shadow: inset 0 0 0 1px #4e4f50; }
+        .admin-login-btn {
+            background: var(--primary-green); color: white; border: none; padding: 0.4rem 1rem;
+            border-radius: 40px; font-weight: 600; cursor: pointer; font-size: 0.85rem;
+        }
+        .admin-login-btn:hover { background: var(--primary-dark); }
+        body.dark-mode .admin-login-btn { background: #ffffff; color: #18191a; }
+        .main-container { max-width: 1300px; margin: 1.5rem auto; padding: 0 1rem; flex: 1; }
+        .footer-disclaimer {
+            text-align: center; padding: 1.2rem; background: #e9ecef; color: #5a6268;
+            font-size: 0.75rem; border-top: 1px solid #ddd; margin-top: 2rem;
+        }
+        .units-grid { display: grid; grid-template-columns: repeat(3, 1fr); gap: 1.2rem; margin-top: 1rem; }
+        @media (max-width: 900px) { .units-grid { grid-template-columns: repeat(2, 1fr); } }
+        @media (max-width: 600px) { .units-grid { grid-template-columns: 1fr; } }
+        .route-badge { display: inline-block; padding: 4px 12px; border-radius: 30px; font-weight: 700; font-size: 0.8rem; color: white; text-shadow: 0 0 1px rgba(0,0,0,0.2); background-color: #6c757d; }
+        .admin-modal { display: none; position: fixed; top:0; left:0; width:100%; height:100%; background: rgba(0,0,0,0.7); z-index:1000; justify-content: center; align-items: center; }
+        .admin-modal.active { display: flex; }
+        .admin-card { background: white; width: 90%; max-width: 1200px; max-height: 85vh; border-radius: 28px; overflow: auto; padding: 1.5rem; box-shadow: 0 20px 35px rgba(0,0,0,0.2); }
+        .admin-tabs { display: flex; gap: 0.5rem; margin-bottom: 1rem; border-bottom: 1px solid #ddd; padding-bottom: 0.5rem; }
+        .admin-tab-btn { background: transparent; border: none; padding: 8px 16px; border-radius: 40px; cursor: pointer; font-weight: 500; }
+        .admin-tab-btn.active { background: var(--primary-green); color: white; }
+        .user-list { margin-top: 1rem; }
+        .user-item { display: flex; justify-content: space-between; align-items: center; padding: 8px 0; border-bottom: 1px solid #eee; }
+        .filters-card { background: white; border-radius: 20px; padding: 1.2rem 1.5rem; margin-bottom: 1.8rem; box-shadow: 0 1px 3px rgba(0,0,0,0.08); }
+        .status-buttons { display: flex; gap: 0.6rem; flex-wrap: wrap; margin-bottom: 1rem; border-bottom: 1px solid #e4e6eb; padding-bottom: 0.8rem; }
+        .status-chip { background: #f0f2f5; padding: 6px 14px; border-radius: 30px; font-size: 0.8rem; font-weight: 600; cursor: pointer; }
+        .status-chip.active-status { background: var(--primary-green); color: white; }
+        .btn-reset { background: #e4e6eb; border: none; padding: 6px 18px; border-radius: 40px; cursor: pointer; }
+        .filter-row { display: flex; flex-wrap: wrap; gap: 1rem; margin-top: 0.5rem; }
+        .filter-group { flex: 1; min-width: 160px; }
+        .filter-group label { font-size: 0.7rem; font-weight: 600; color: #65676b; text-transform: uppercase; }
+        .filter-group select, .filter-group input { width: 100%; padding: 10px 12px; border-radius: 12px; border: 1px solid #ccd0d5; background: white; }
+        .unit-card { background: white; border-radius: 20px; overflow: hidden; border: 1px solid #e4e6eb; transition: opacity 0.2s; }
+        .unit-card.finalizada { opacity: 0.7; background-color: #f9f9f9; }
+        body.dark-mode .unit-card.finalizada { background-color: #2c2e33; }
+        .card-header { background: #f7f8fa; padding: 0.9rem 1rem; display: flex; justify-content: space-between; align-items: center; border-bottom: 1px solid #e9ebee; }
+        .tipo-badge { font-weight: 700; background: var(--primary-light); color: var(--primary-dark); padding: 4px 12px; border-radius: 30px; font-size: 0.7rem; }
+        .card-body { padding: 1rem; }
+        .info-row { display: flex; gap: 12px; margin-bottom: 12px; font-size: 0.9rem; align-items: center; }
+        .info-row i { width: 22px; color: var(--primary-green); }
+        .info-label { font-weight: 500; color: #4e5969; min-width: 85px; }
+        .status-tag { display: inline-block; padding: 3px 12px; border-radius: 50px; font-size: 0.7rem; background: #e9f5e9; color: #2e7d32; }
+        .status-tag.paso { background: #fff3e0; color: #e67e22; }
+        .finalized-tag { background: #95a5a6; color: white; margin-left: 6px; }
+        .paso-info, .hora-info { margin-top: 8px; padding: 8px; border-radius: 12px; font-size: 0.75rem; }
+        .paso-info { background: #fff9e6; border-left: 3px solid var(--primary-green); }
+        .hora-info { background: #f5f5f5; border-left: 3px solid #aaa; }
+        .empty-message { text-align: center; padding: 3rem; background: white; border-radius: 24px; }
+        .local-warning { background: #fef5e7; border-left: 3px solid var(--orange-warning); padding: 6px 10px; border-radius: 12px; font-size: 0.7rem; margin-top: 8px; display: flex; align-items: center; gap: 6px; }
+        .btn-finalize { background: #e67e22; color: white; border: none; border-radius: 20px; padding: 2px 8px; margin-left: 4px; cursor: pointer; }
+        .btn-danger { background: #e74c3c; color: white; border: none; border-radius: 20px; padding: 2px 8px; cursor: pointer; }
+        .btn-reset-day { background: #e67e22; color: white; border: none; padding: 6px 12px; border-radius: 40px; cursor: pointer; margin-bottom: 10px; }
+    </style>
+</head>
+<body>
+
+<div class="top-bar">
+    <div class="app-brand"><i class="fas fa-bus"></i> RTP EN TIEMPO REAL</div>
+    <div style="display: flex; gap: 0.8rem; align-items: center;">
+        <div class="live-clock" id="liveClock"><i class="far fa-clock"></i> <span>--:--:--</span></div>
+        <button id="adminLoginBtn" class="admin-login-btn"><i class="fas fa-user-shield"></i> Admin</button>
+    </div>
+    <div class="nav-tabs">
+        <button class="tab-btn" data-tab="ORDINARIO"><i class="fas fa-bus-simple"></i> ORDINARIO</button>
+        <button class="tab-btn" data-tab="EXPRESO"><i class="fas fa-gauge-high"></i> EXPRESO</button>
+        <button class="tab-btn" data-tab="ECOBUS"><i class="fas fa-leaf"></i> ECOBUS</button>
+        <button class="tab-btn" data-tab="EXPRESO DIRECTO"><i class="fas fa-bolt"></i> EXPRESO DIRECTO</button>
+        <button class="tab-btn" data-tab="Ajustes"><i class="fas fa-sliders-h"></i> Ajustes</button>
+    </div>
+</div>
+
+<div class="main-container" id="mainApp"></div>
+
+<div class="footer-disclaimer">
+    <i class="fas fa-exclamation-triangle"></i> Esta aplicación NO es un medio oficial de RTP. Las salidas y pasos son registros informativos y pueden variar. Pueden existir salidas no registradas en este listado.
+</div>
+
+<div id="adminModal" class="admin-modal">
+    <div class="admin-card">
+        <span class="close-admin" id="closeAdminBtn" style="float:right; font-size:1.8rem; cursor:pointer;">&times;</span>
+        <div id="adminContent"></div>
+    </div>
+</div>
+
+<script>
+    // --------------------------------------------------------------
+    // CATÁLOGO COMPLETO DE RUTAS
+    // --------------------------------------------------------------
+    const ROUTE_DETAILS = {
+        "17E": { tipo:"ORDINARIO", origen:"Metro Universidad", destino:"San Pedro Martir", modulo:"2" },
+        "17F": { tipo:"ORDINARIO", origen:"Metro Tasqueña", destino:"San Pedro Martir", modulo:"2" },
+        "19": { tipo:"ORDINARIO", origen:"Metro El Rosario", destino:"Parque México/Cuitlahuac", modulo:"7" },
+        "19A": { tipo:"ORDINARIO", origen:"Metro El Rosario", destino:"Parque México/Normal", modulo:"7" },
+        "25": { tipo:"ORDINARIO", origen:"Metro Potrero", destino:"Zacatenco", modulo:"6" },
+        "33": { tipo:"ORDINARIO", origen:"Metro Chabacano", destino:"San Felipe de Jesus", modulo:"5" },
+        "39B": { tipo:"ORDINARIO", origen:"ESIME Culhuacan", destino:"Xochimilco Nativitas", modulo:"3" },
+        "43": { tipo:"ORDINARIO", origen:"CEDA", destino:"San Felipe de Jesus", modulo:"5" },
+        "59": { tipo:"ORDINARIO", origen:"Metro El Rosario", destino:"Metro Chapultepec", modulo:"7" },
+        "59A": { tipo:"ORDINARIO", origen:"Metro El Rosario", destino:"Sullivan", modulo:"7" },
+        "69": { tipo:"ORDINARIO", origen:"Estadio Azteca", destino:"Loloigque", modulo:"2" },
+        "81A": { tipo:"ORDINARIO", origen:"Metro Tasqueña", destino:"San Gregorio Atlapulco/Caltongo", modulo:"3" },
+        "101": { tipo:"ORDINARIO", origen:"Metro Indios Verdes", destino:"El tepe/Lomas de Cuautepec", modulo:"6" },
+        "102": { tipo:"ORDINARIO", origen:"Metro Indios Verdes", destino:"La brecha", modulo:"6" },
+        "104": { tipo:"ORDINARIO", origen:"Metro Potrero", destino:"El tepetatal/El charco", modulo:"6" },
+        "107": { tipo:"ORDINARIO", origen:"Metro El Rosario", destino:"Metro Tacuba", modulo:"7" },
+        "108": { tipo:"ORDINARIO", origen:"Metro Indios Verdes", destino:"El tepetatal/El charco", modulo:"6" },
+        "110": { tipo:"ORDINARIO", origen:"Metro Tacubaya", destino:"Chimalpa", modulo:"1" },
+        "110B": { tipo:"ORDINARIO", origen:"Metro Tacubaya", destino:"Acopilco", modulo:"1" },
+        "110C": { tipo:"ORDINARIO", origen:"Metro Tacubaya", destino:"La pila", modulo:"1" },
+        "112": { tipo:"ORDINARIO", origen:"Metro Tacubaya", destino:"Jalalpa", modulo:"1" },
+        "113B": { tipo:"ORDINARIO", origen:"Metro Tacubaya", destino:"Col La Navidad/Piedras", modulo:"1" },
+        "115": { tipo:"ORDINARIO", origen:"Metro Tacubaya", destino:"Jesus del Monte/Cuajimalpa", modulo:"1" },
+        "116": { tipo:"ORDINARIO", origen:"Metro Mixcoac", destino:"Santa Rosa Xochiac", modulo:"1" },
+        "116A": { tipo:"ORDINARIO", origen:"Metro General Anaya", destino:"Rio Guadalupe", modulo:"2" },
+        "118": { tipo:"ORDINARIO", origen:"Metro Tacubaya", destino:"Santa Rosa Xochiac", modulo:"1" },
+        "119": { tipo:"ORDINARIO", origen:"Metro Tacubaya", destino:"Piloto", modulo:"1" },
+        "119B": { tipo:"ORDINARIO", origen:"Metro Mixcoac", destino:"Presidentes", modulo:"1" },
+        "121A": { tipo:"ORDINARIO", origen:"Metro Zapata", destino:"San Bartolo Ameyalco", modulo:"1" },
+        "123A": { tipo:"ORDINARIO", origen:"Metro Universidad", destino:"Pedregal de San Nicolas", modulo:"2" },
+        "124": { tipo:"ORDINARIO", origen:"Metro Mixcoac", destino:"Puerta Grande", modulo:"1" },
+        "124A": { tipo:"ORDINARIO", origen:"Metro Mixcoac", destino:"Tepeaca", modulo:"1" },
+        "125": { tipo:"ORDINARIO", origen:"Metro Universidad", destino:"Bosques del Pedregal", modulo:"2" },
+        "128": { tipo:"ORDINARIO", origen:"Metro Universidad", destino:"San Bernabe/Oyamel", modulo:"2" },
+        "131": { tipo:"ORDINARIO", origen:"Estadio Azteca", destino:"Caseta de cobro", modulo:"2" },
+        "132": { tipo:"ORDINARIO", origen:"Estadio Azteca", destino:"Tlalmille", modulo:"2" },
+        "134": { tipo:"ORDINARIO", origen:"Estadio Azteca", destino:"Santo Tomas Ajusco", modulo:"2" },
+        "134A": { tipo:"ORDINARIO", origen:"Estadio Azteca", destino:"Parres", modulo:"2" },
+        "134B": { tipo:"ORDINARIO", origen:"Estadio Azteca", destino:"Topilejo", modulo:"2" },
+        "134C": { tipo:"ORDINARIO", origen:"Metro Universidad", destino:"Santo Tomas Ajusco", modulo:"2" },
+        "134D": { tipo:"ORDINARIO", origen:"Metro Universidad", destino:"Topilejo", modulo:"2" },
+        "142": { tipo:"ORDINARIO", origen:"Xochimilco Palmas", destino:"Tulyehualco", modulo:"3" },
+        "144": { tipo:"ORDINARIO", origen:"Xochimilco Palmas", destino:"San Pablo Oztotepec", modulo:"3" },
+        "144C": { tipo:"ORDINARIO", origen:"Villa Milpa Alta", destino:"San Salvador Cuauhtenco", modulo:"3" },
+        "145": { tipo:"ORDINARIO", origen:"Xochimilco Palmas", destino:"Pedregal de San Francisco", modulo:"3" },
+        "146": { tipo:"ORDINARIO", origen:"Xochimilco Palmas", destino:"San Miguel Tehuizco/Topilejo", modulo:"3" },
+        "147": { tipo:"ORDINARIO", origen:"Xochimilco Palmas", destino:"San Bartolome Xicomulco", modulo:"3" },
+        "148": { tipo:"ORDINARIO", origen:"Metro Tlahuac", destino:"San Nicolas Tetelco", modulo:"3" },
+        "161": { tipo:"ORDINARIO", origen:"Metro Constitucion de 1917", destino:"Ampliación Santiago", modulo:"4" },
+        "161C": { tipo:"ORDINARIO", origen:"Metro Constitucion de 1917", destino:"Palmas", modulo:"4" },
+        "161D": { tipo:"ORDINARIO", origen:"CEDA", destino:"Buenavista/Parajes", modulo:"4" },
+        "161F": { tipo:"ORDINARIO", origen:"Metro Constitucion de 1917", destino:"Barranca de Guadalupe", modulo:"4" },
+        "162": { tipo:"ORDINARIO", origen:"Metro Constitucion de 1917", destino:"Santa Catarina", modulo:"4" },
+        "162B": { tipo:"ORDINARIO", origen:"Metro Zaragoza", destino:"Campestre Potrero", modulo:"4" },
+        "162D": { tipo:"ORDINARIO", origen:"Metro Universidad", destino:"Santa Catarina", modulo:"4" },
+        "163A": { tipo:"ORDINARIO", origen:"Metro Zaragoza", destino:"San Miguel T./Torres", modulo:"4" },
+        "163B": { tipo:"ORDINARIO", origen:"Metro Zaragoza", destino:"San Miguel T./Avisadero", modulo:"4" },
+        "164": { tipo:"ORDINARIO", origen:"Metro Zaragoza", destino:"Miguel de la Madrid", modulo:"4" },
+        "165A": { tipo:"ORDINARIO", origen:"Metro Constitucion de 1917", destino:"Ejercito de Oriente", modulo:"4" },
+        "168": { tipo:"ORDINARIO", origen:"Metro Pantitlan", destino:"Arenal 4ta Seccion", modulo:"5" },
+        "1D": { tipo:"EXPRESO", origen:"Metro Mixcoac", destino:"Metro Santa Marta", modulo:"4" },
+        "2A": { tipo:"EXPRESO", origen:"Izazaga", destino:"San Pedro Martir", modulo:"2" },
+        "9C": { tipo:"EXPRESO", origen:"C.C Santa Fe", destino:"Puerta Grande", modulo:"1" },
+        "9D": { tipo:"EXPRESO", origen:"C.C Santa Fe", destino:"San Bartolo Ameyalco (Cafeteros)", modulo:"1" },
+        "11A": { tipo:"EXPRESO", origen:"Metro Chapultepec", destino:"Aragón", modulo:"5" },
+        "12": { tipo:"EXPRESO", origen:"Panteon San Isidro", destino:"Aragón", modulo:"5" },
+        "13A": { tipo:"EXPRESO", origen:"Parque México", destino:"Pedregal de San Nicolas", modulo:"7" },
+        "18": { tipo:"EXPRESO", origen:"Toreo", destino:"Moctezuma 2da Secc", modulo:"4" },
+        "23": { tipo:"EXPRESO", origen:"Metro La Raza", destino:"El Charco", modulo:"6" },
+        "27A": { tipo:"EXPRESO", origen:"Metro Hidalgo", destino:"Reclusorio Norte", modulo:"6" },
+        "31B": { tipo:"EXPRESO", origen:"Izazaga", destino:"Deportivo Xochimilco", modulo:"3" },
+        "37": { tipo:"EXPRESO", origen:"UCTM Atzacoalco", destino:"Carmen Serdan", modulo:"5" },
+        "46C": { tipo:"EXPRESO", origen:"CEDA", destino:"Santa Catarina", modulo:"4" },
+        "47A": { tipo:"EXPRESO", origen:"Alameda Oriente", destino:"Xochimilco Nativitas", modulo:"4" },
+        "52C": { tipo:"EXPRESO", origen:"Metro Zapata", destino:"Metro Santa Marta", modulo:"4" },
+        "76": { tipo:"EXPRESO", origen:"C.C Santa Fe", destino:"Metro Auditorio/Palmas", modulo:"7" },
+        "76A": { tipo:"EXPRESO", origen:"C.C Santa Fe", destino:"Metro Auditorio/Reforma", modulo:"7" },
+        "101A": { tipo:"EXPRESO", origen:"La villa Ferroplaza", destino:"Ampliación Malacates", modulo:"6" },
+        "101B": { tipo:"EXPRESO", origen:"La villa Ferroplaza", destino:"Col.Forestal", modulo:"6" },
+        "101D": { tipo:"EXPRESO", origen:"La villa Ferroplaza", destino:"La brecha", modulo:"6" },
+        "103": { tipo:"EXPRESO", origen:"Metro La Raza", destino:"Ampliación Malacates", modulo:"6" },
+        "107B": { tipo:"EXPRESO", origen:"Metro Tacuba", destino:"La villa Cantera", modulo:"6" },
+        "111A": { tipo:"EXPRESO", origen:"Izazaga", destino:"Caseta de Cobro", modulo:"2" },
+        "115A": { tipo:"EXPRESO", origen:"Metro Chapultepec", destino:"San Bartolo Ameyalco (Cafeteros)", modulo:"1" },
+        "120": { tipo:"EXPRESO", origen:"Metro Zapata", destino:"San Mateo Tlaltenango", modulo:"1" },
+        "126": { tipo:"EXPRESO", origen:"Metro Copilco", destino:"Magdalena Atlitic (Contreras)", modulo:"2" },
+        "141": { tipo:"EXPRESO", origen:"Metro Tlahuac", destino:"Villa Milpa Alta", modulo:"3" },
+        "143": { tipo:"EXPRESO", origen:"Metro Tasqueña", destino:"Villa Milpa Alta", modulo:"3" },
+        "145A": { tipo:"EXPRESO", origen:"Republica del Salvador", destino:"Santiago Tepalcatlalpan", modulo:"3" },
+        "149": { tipo:"EXPRESO", origen:"Metro Tlahuac", destino:"Mixquic", modulo:"3" },
+        "162E": { tipo:"EXPRESO", origen:"Metro Tlahuac", destino:"San Francisco Apolocalco", modulo:"3" },
+        "162F": { tipo:"EXPRESO", origen:"La virgen", destino:"San Francisco Apolocalco", modulo:"4" },
+        "169": { tipo:"EXPRESO", origen:"Metro Mixiuhca", destino:"Agricola Pantitlan", modulo:"4" },
+        "200": { tipo:"EXPRESO", origen:"Circuito Bicentenario", destino:"", modulo:"6", special: "sentidos" },
+        "34A": { tipo:"ECOBUS", origen:"Metro Balderas", destino:"C.C Santa Fe", modulo:"7" },
+        "34B": { tipo:"ECOBUS", origen:"La Bombilla/Metro M.A.Q", destino:"C.C Santa Fe", modulo:"2" },
+        "57": { tipo:"ECOBUS", origen:"Metro Constitución de 1917", destino:"Toreo", modulo:"4" },
+        "300A": { tipo:"EXPRESO DIRECTO", origen:"Paseo Acoxpa", destino:"UAM Cuajimalpa (Santa Fe)", modulo:"1,4,7" },
+        "300B": { tipo:"EXPRESO DIRECTO", origen:"Paseo Acoxpa", destino:"Metro Auditorio", modulo:"1,4,7" }
+    };
+
+    const MODULE_COLORS = { "1": "#9fc132", "2": "#ff8e00", "3": "#d11c6b", "4": "#00a28b", "5": "#ffd500", "6": "#333481", "7": "#e20600" };
+    function getRouteColor(modulo) {
+        if (!modulo) return "#6c757d";
+        let firstMod = modulo.toString().split(',')[0].trim();
+        return MODULE_COLORS[firstMod] || "#6c757d";
+    }
+
+    let users = [];
+    let currentUser = null;
+    function loadUsers() {
+        const stored = localStorage.getItem('rtp_users');
+        if (stored) users = JSON.parse(stored);
+        else users = [{ username: "admin", password: "admin123", role: "super" }];
+        saveUsers();
+    }
+    function saveUsers() { localStorage.setItem('rtp_users', JSON.stringify(users)); }
+
+    let unidadesData = [];
+    function cargarUnidades() {
+        const stored = localStorage.getItem('rtp_unidades_admin_v11');
+        if (stored) unidadesData = JSON.parse(stored);
+        else unidadesData = [];
+        guardarUnidades();
+    }
+    function guardarUnidades() { localStorage.setItem('rtp_unidades_admin_v11', JSON.stringify(unidadesData)); }
+
+    let darkMode = false;
+    function toggleDarkMode() {
+        darkMode = !darkMode;
+        if (darkMode) document.body.classList.add('dark-mode');
+        else document.body.classList.remove('dark-mode');
+        localStorage.setItem('rtp_darkmode', darkMode);
+        render();
+    }
+    function loadDarkMode() {
+        const saved = localStorage.getItem('rtp_darkmode');
+        if (saved === 'true') { darkMode = true; document.body.classList.add('dark-mode'); }
+        else { darkMode = false; document.body.classList.remove('dark-mode'); }
+    }
+
+    function getCurrentHourMinute() {
+        return new Date().toLocaleTimeString('es-MX', { hour: '2-digit', minute: '2-digit', hour12: false });
+    }
+
+    let currentTab = "ORDINARIO";
+    let statusFilter = "ultimas_salidas";
+    let filtroRuta = "", filtroDestino = "", filtroModulo = "";
+
+    const appContainer = document.getElementById("mainApp");
+    const adminModal = document.getElementById("adminModal");
+    const closeAdmin = document.getElementById("closeAdminBtn");
+    let adminLogged = false;
+
+    function showAdminLogin() {
+        const div = document.getElementById("adminContent");
+        div.innerHTML = `
+            <h2><i class="fas fa-lock"></i> Acceso administradores</h2>
+            <div style="margin: 20px 0;">
+                <input type="text" id="loginUser" placeholder="Usuario" style="padding:8px; margin-right:10px;">
+                <input type="password" id="loginPass" placeholder="Contraseña" style="padding:8px;">
+                <button id="doLoginBtn">Ingresar</button>
+            </div>
+        `;
+        document.getElementById("doLoginBtn").addEventListener("click", () => {
+            const user = document.getElementById("loginUser").value;
+            const pass = document.getElementById("loginPass").value;
+            const found = users.find(u => u.username === user && u.password === pass);
+            if (found) {
+                currentUser = found;
+                adminLogged = true;
+                renderAdminPanel();
+            } else alert("Credenciales incorrectas");
+        });
+    }
+
+    function renderAdminPanel() {
+        const div = document.getElementById("adminContent");
+        div.innerHTML = `
+            <div class="admin-tabs">
+                <button class="admin-tab-btn active" data-admin-tab="units">Unidades</button>
+                <button class="admin-tab-btn" data-admin-tab="users">Usuarios</button>
+                <button class="admin-tab-btn" data-admin-tab="logout">Cerrar sesión</button>
+            </div>
+            <div id="adminTabContent"></div>
+        `;
+        const showTab = (tab) => {
+            if (tab === 'units') renderUnitsAdminTab();
+            else if (tab === 'users') renderUsersAdminTab();
+            else if (tab === 'logout') { adminLogged = false; currentUser = null; adminModal.classList.remove('active'); render(); }
+        };
+        document.querySelectorAll('.admin-tab-btn').forEach(btn => {
+            btn.addEventListener('click', () => {
+                document.querySelectorAll('.admin-tab-btn').forEach(b => b.classList.remove('active'));
+                btn.classList.add('active');
+                showTab(btn.getAttribute('data-admin-tab'));
+            });
+        });
+        showTab('units');
+    }
+
+    function resetSalidasDelDia() {
+        if (!confirm("¿Estás seguro de que quieres ELIMINAR TODAS LAS SALIDAS registradas HOY? Esta acción no se puede deshacer.")) return;
+        const now = new Date();
+        const startOfDay = new Date(now.getFullYear(), now.getMonth(), now.getDate()).getTime();
+        const endOfDay = startOfDay + 86400000 - 1;
+        const newData = unidadesData.filter(u => !(u.createdAt >= startOfDay && u.createdAt <= endOfDay));
+        if (newData.length === unidadesData.length) {
+            alert("No hay salidas registradas hoy para eliminar.");
+            return;
+        }
+        unidadesData = newData;
+        guardarUnidades();
+        renderUnitsAdminTab();
+        render();
+        alert("Salidas del día eliminadas correctamente.");
+    }
+
+    function renderUnitsAdminTab() {
+        const container = document.getElementById("adminTabContent");
+        container.innerHTML = `
+            <div style="margin-bottom: 15px;">
+                <button id="resetDayBtn" class="btn-reset-day"><i class="fas fa-trash-alt"></i> RESETEAR SALIDAS DEL DÍA</button>
+            </div>
+            <h3>Agregar nueva unidad</h3>
+            <div style="display:flex; flex-wrap:wrap; gap:12px; margin-bottom:20px; align-items:flex-end;">
+                <div><label>Tipo</label><select id="adminTipo">
+                    <option>ORDINARIO</option><option>EXPRESO</option><option>ECOBUS</option><option>EXPRESO DIRECTO</option>
+                </select></div>
+                <div><label>Ruta</label><select id="adminRutaSelect" style="min-width:120px;"></select>
+                    <input id="adminRutaManual" placeholder="Otra ruta" style="display:none; margin-top:4px;"></div>
+                <div><label>Origen / Sentido</label><select id="adminOrigenSelect" style="min-width:180px;"></select>
+                    <input id="adminOrigenManual" placeholder="Otro origen" style="display:none; margin-top:4px;"></div>
+                <div><label>Destino</label><select id="adminDestinoSelect" style="min-width:180px;"></select>
+                    <input id="adminDestinoManual" placeholder="Otro destino" style="display:none; margin-top:4px;"></div>
+                <div><label>Módulo</label><select id="adminModuloSelect" disabled style="background:#e9ecef;">
+                    <option value="">Seleccione ruta primero</option></select>
+                    <input id="adminModuloManual" placeholder="Módulo personalizado" style="display:none; margin-top:4px;"></div>
+                <div><label>Económico</label><input id="adminEconomico" value="${Math.floor(1000+Math.random()*9000)}" style="width:100px;"></div>
+                <div><label>Estado</label><select id="adminStatus"><option value="ultimas_salidas">Última salida</option><option value="de_paso">De paso</option></select></div>
+                <div id="adminDynamicFields"></div>
+                <div><button id="adminAddBtn" style="background:#78BE20; color:white; border:none; padding:8px 16px; border-radius:40px;">+ Agregar</button></div>
+            </div>
+            <h3>Unidades existentes (${unidadesData.length})</h3>
+            <div style="overflow-x:auto;"><table style="width:100%; border-collapse:collapse;"><thead><tr><th>ID</th><th>Econ.</th><th>Tipo</th><th>Ruta</th><th>Origen</th><th>Destino</th><th>Mod</th><th>Estado</th><th>Info</th><th>Acciones</th></tr></thead><tbody id="adminUnitsTable"></tbody></table></div>
+        `;
+
+        document.getElementById("resetDayBtn").addEventListener("click", resetSalidasDelDia);
+
+        const statusSelect = document.getElementById("adminStatus");
+        const dynamicDiv = document.getElementById("adminDynamicFields");
+        const updateDynamic = () => {
+            if (statusSelect.value === "ultimas_salidas") dynamicDiv.innerHTML = `<input id="adminHora" placeholder="HH:MM" value="${getCurrentHourMinute()}" style="width:100px;">`;
+            else dynamicDiv.innerHTML = `<input id="adminLugar" placeholder="Lugar de paso" style="width:160px;"><input id="adminHoraPaso" placeholder="HH:MM" value="${getCurrentHourMinute()}" style="width:80px;">`;
+        };
+        statusSelect.addEventListener("change", updateDynamic);
+        updateDynamic();
+
+        const tipoSelect = document.getElementById("adminTipo");
+        const rutaSelect = document.getElementById("adminRutaSelect");
+        const rutaManual = document.getElementById("adminRutaManual");
+        const origSelect = document.getElementById("adminOrigenSelect");
+        const destSelect = document.getElementById("adminDestinoSelect");
+        const origManual = document.getElementById("adminOrigenManual");
+        const destManual = document.getElementById("adminDestinoManual");
+        const modSelect = document.getElementById("adminModuloSelect");
+        const modManual = document.getElementById("adminModuloManual");
+
+        function fillRoutes() {
+            const tipo = tipoSelect.value;
+            const rutas = Object.keys(ROUTE_DETAILS).filter(r => ROUTE_DETAILS[r].tipo === tipo);
+            rutaSelect.innerHTML = rutas.map(r => `<option value="${r}">${r}</option>`).join('') + `<option value="__LOCAL__">Otra ruta</option>`;
+            if (rutas.length) rutaSelect.value = rutas[0];
+            updateRouteData();
+        }
+        function updateRouteData() {
+            const selected = rutaSelect.value;
+            if (selected === "__LOCAL__") {
+                rutaManual.style.display = "inline-block";
+                origSelect.innerHTML = `<option value="__LOCAL__">Servicio Local</option>`;
+                destSelect.innerHTML = `<option value="__LOCAL__">Servicio Local</option>`;
+                origManual.style.display = "inline-block";
+                destManual.style.display = "inline-block";
+                modSelect.disabled = false;
+                modSelect.innerHTML = `<option value="">Seleccione</option><option>1</option><option>2</option><option>3</option><option>4</option><option>5</option><option>6</option><option>7</option><option value="__LOCAL__">Otro módulo</option>`;
+                modManual.style.display = "none";
+                return;
+            }
+            rutaManual.style.display = "none";
+            const info = ROUTE_DETAILS[selected];
+            if (info) {
+                if (selected === "200") {
+                    origSelect.innerHTML = `<option value="Sentido Sur">Sentido Sur</option><option value="Sentido Norte">Sentido Norte</option><option value="__LOCAL__">Otro</option>`;
+                    destSelect.innerHTML = `<option value="">Sin destino</option><option value="__LOCAL__">Servicio Local</option>`;
+                } else {
+                    origSelect.innerHTML = `<option value="${info.origen}">${info.origen}</option><option value="__LOCAL__">Otro</option>`;
+                    destSelect.innerHTML = `<option value="${info.destino}">${info.destino}</option><option value="__LOCAL__">Otro</option>`;
+                }
+                origManual.style.display = "none";
+                destManual.style.display = "none";
+                modSelect.disabled = true;
+                modSelect.innerHTML = `<option value="${info.modulo}">Módulo ${info.modulo} (fijo)</option>`;
+                modManual.style.display = "none";
+            } else {
+                origSelect.innerHTML = `<option value="__LOCAL__">Servicio Local</option>`;
+                destSelect.innerHTML = `<option value="__LOCAL__">Servicio Local</option>`;
+                origManual.style.display = "inline-block";
+                destManual.style.display = "inline-block";
+                modSelect.disabled = false;
+                modSelect.innerHTML = `<option value="">Seleccione</option><option>1</option><option>2</option><option>3</option><option>4</option><option>5</option><option>6</option><option>7</option><option value="__LOCAL__">Otro módulo</option>`;
+                modManual.style.display = "none";
+            }
+        }
+        tipoSelect.addEventListener("change", fillRoutes);
+        rutaSelect.addEventListener("change", updateRouteData);
+        fillRoutes();
+
+        // Manejo de visibilidad de campos manuales cuando se selecciona "Servicio Local" en destino
+        function handleDestLocal() {
+            if (destSelect.value === "__LOCAL__") {
+                destManual.style.display = "inline-block";
+            } else {
+                destManual.style.display = "none";
+            }
+        }
+        destSelect.addEventListener("change", handleDestLocal);
+        handleDestLocal();
+
+        modSelect.addEventListener("change", () => {
+            if (modSelect.value === "__LOCAL__") modManual.style.display = "inline-block";
+            else modManual.style.display = "none";
+        });
+
+        function fillUnitsTable() {
+            const tbody = document.getElementById("adminUnitsTable");
+            tbody.innerHTML = "";
+            unidadesData.forEach((u, idx) => {
+                const row = tbody.insertRow();
+                row.insertCell(0).innerText = u.id;
+                row.insertCell(1).innerHTML = `<input type="text" value="${u.numeroEconomico}" class="edit-eco" data-idx="${idx}" style="width:70px;">`;
+                row.insertCell(2).innerText = u.tipo;
+                row.insertCell(3).innerText = u.ruta;
+                row.insertCell(4).innerText = u.origen;
+                row.insertCell(5).innerText = u.destino || "(vacío)";
+                row.insertCell(6).innerText = u.modulo;
+                row.insertCell(7).innerHTML = `<select class="edit-status" data-idx="${idx}"><option ${u.statusType==='ultimas_salidas'?'selected':''}>ultimas_salidas</option><option ${u.statusType==='de_paso'?'selected':''}>de_paso</option></select>`;
+                const info = u.statusType === "ultimas_salidas" ? u.horaRegistro : `${u.lugarPaso} ${u.horaPaso}`;
+                row.insertCell(8).innerHTML = `<span>${info}</span> <button class="edit-detail" data-idx="${idx}">✏️</button>`;
+                const actionsCell = row.insertCell(9);
+                actionsCell.innerHTML = `
+                    <button class="btn-finalize finalize-unit" data-idx="${idx}" style="background:#e67e22;">Finalizar</button>
+                    <button class="btn-danger delete-unit" data-idx="${idx}">Eliminar</button>
+                `;
+            });
+            // Eventos edición
+            document.querySelectorAll('.edit-eco').forEach(inp => inp.addEventListener('change', (e) => { unidadesData[e.target.dataset.idx].numeroEconomico = inp.value; guardarUnidades(); fillUnitsTable(); render(); }));
+            document.querySelectorAll('.edit-status').forEach(sel => sel.addEventListener('change', (e) => {
+                const idx = sel.dataset.idx;
+                unidadesData[idx].statusType = sel.value;
+                if (sel.value === 'ultimas_salidas') { unidadesData[idx].horaRegistro = getCurrentHourMinute(); unidadesData[idx].timestamp = Date.now(); unidadesData[idx].lugarPaso = null; }
+                else { unidadesData[idx].lugarPaso = unidadesData[idx].lugarPaso || "Punto de monitoreo"; unidadesData[idx].horaPaso = getCurrentHourMinute(); unidadesData[idx].pasoTime = Date.now(); unidadesData[idx].horaRegistro = null; }
+                guardarUnidades(); fillUnitsTable(); render();
+            }));
+            document.querySelectorAll('.edit-detail').forEach(btn => btn.addEventListener('click', (e) => {
+                const idx = btn.dataset.idx; const u = unidadesData[idx];
+                if (u.statusType === 'ultimas_salidas') {
+                    let nh = prompt("Editar hora (HH:MM)", u.horaRegistro);
+                    if (nh && nh.match(/^\d{2}:\d{2}$/)) { u.horaRegistro = nh; u.timestamp = Date.now(); guardarUnidades(); fillUnitsTable(); render(); }
+                } else {
+                    let nl = prompt("Editar lugar", u.lugarPaso); if (nl) u.lugarPaso = nl;
+                    let nh = prompt("Editar hora (HH:MM)", u.horaPaso); if (nh && nh.match(/^\d{2}:\d{2}$/)) { u.horaPaso = nh; u.pasoTime = Date.now(); guardarUnidades(); fillUnitsTable(); render(); }
+                }
+            }));
+            document.querySelectorAll('.delete-unit').forEach(btn => btn.addEventListener('click', (e) => {
+                if (confirm("¿Eliminar esta unidad permanentemente?")) {
+                    unidadesData.splice(btn.dataset.idx, 1);
+                    guardarUnidades(); fillUnitsTable(); render();
+                }
+            }));
+            document.querySelectorAll('.finalize-unit').forEach(btn => btn.addEventListener('click', (e) => {
+                const idx = btn.dataset.idx;
+                unidadesData[idx].finalized = true;
+                guardarUnidades();
+                fillUnitsTable();
+                render();
+            }));
+        }
+        fillUnitsTable();
+
+        document.getElementById("adminAddBtn").addEventListener("click", () => {
+            const tipo = tipoSelect.value;
+            let ruta = rutaSelect.value === "__LOCAL__" ? rutaManual.value.trim() : rutaSelect.value;
+            if (!ruta) return alert("Ruta requerida");
+            let origen, destino;
+            if (origSelect.value === "__LOCAL__") origen = origManual.value.trim() || "Local";
+            else origen = origSelect.value;
+            if (destSelect.value === "__LOCAL__") destino = destManual.value.trim() || "Local";
+            else if (destSelect.value === "") destino = "";
+            else destino = destSelect.value;
+            let modulo;
+            if (modSelect.disabled) modulo = ROUTE_DETAILS[ruta]?.modulo || "N/A";
+            else {
+                if (modSelect.value === "__LOCAL__") modulo = modManual.value.trim() || "N/A";
+                else modulo = modSelect.value;
+            }
+            const economico = document.getElementById("adminEconomico").value.trim() || Math.floor(1000+Math.random()*9000);
+            const status = statusSelect.value;
+            const newId = `U-${Date.now()}-${Math.floor(Math.random()*1000)}`;
+            let nueva = {
+                id: newId, tipo, numeroEconomico: economico, ruta, origen, destino, modulo,
+                statusType: status, timestamp: null, pasoTime: null, createdAt: Date.now(),
+                finalized: false,
+                isLocalRuta: rutaSelect.value === "__LOCAL__",
+                isLocalOrigen: origSelect.value === "__LOCAL__",
+                isLocalDestino: (destSelect.value === "__LOCAL__"),
+                isLocalModulo: (!modSelect.disabled && modSelect.value === "__LOCAL__")
+            };
+            if (status === "ultimas_salidas") {
+                let hora = document.getElementById("adminHora")?.value || getCurrentHourMinute();
+                nueva.horaRegistro = hora; nueva.timestamp = Date.now();
+            } else {
+                let lugar = document.getElementById("adminLugar")?.value || "Punto de monitoreo";
+                let horaP = document.getElementById("adminHoraPaso")?.value || getCurrentHourMinute();
+                nueva.lugarPaso = lugar; nueva.horaPaso = horaP; nueva.pasoTime = Date.now();
+            }
+            unidadesData.push(nueva);
+            guardarUnidades();
+            renderUnitsAdminTab();
+            render();
+        });
+    }
+
+    function renderUsersAdminTab() {
+        const container = document.getElementById("adminTabContent");
+        if (currentUser?.role !== "super") {
+            container.innerHTML = `<p>No tienes permisos para gestionar usuarios.</p>`;
+            return;
+        }
+        container.innerHTML = `
+            <h3>Gestión de usuarios</h3>
+            <div style="display:flex; gap:8px; margin-bottom:20px;">
+                <input type="text" id="newUsername" placeholder="Usuario">
+                <input type="password" id="newPassword" placeholder="Contraseña">
+                <select id="newRole"><option value="admin">Administrador</option><option value="super">Superadmin</option></select>
+                <button id="addUserBtn">+ Agregar</button>
+            </div>
+            <div class="user-list" id="userList"></div>
+        `;
+        function refreshUserList() {
+            const listDiv = document.getElementById("userList");
+            listDiv.innerHTML = "";
+            users.forEach((u, idx) => {
+                const div = document.createElement("div");
+                div.className = "user-item";
+                div.innerHTML = `<span>${u.username} (${u.role})</span> ${u.username !== "admin" ? `<button class="del-user" data-idx="${idx}">Eliminar</button>` : ""}`;
+                listDiv.appendChild(div);
+            });
+            document.querySelectorAll(".del-user").forEach(btn => btn.addEventListener("click", (e) => {
+                const idx = btn.dataset.idx;
+                if (users[idx].username !== "admin") {
+                    users.splice(idx, 1);
+                    saveUsers();
+                    refreshUserList();
+                } else alert("No se puede eliminar admin principal");
+            }));
+        }
+        document.getElementById("addUserBtn").addEventListener("click", () => {
+            const u = document.getElementById("newUsername").value.trim();
+            const p = document.getElementById("newPassword").value.trim();
+            const r = document.getElementById("newRole").value;
+            if (!u || !p) return alert("Completa usuario/contraseña");
+            if (users.find(us => us.username === u)) return alert("Ya existe");
+            users.push({ username: u, password: p, role: r });
+            saveUsers();
+            refreshUserList();
+            document.getElementById("newUsername").value = "";
+            document.getElementById("newPassword").value = "";
+        });
+        refreshUserList();
+    }
+
+    function applyFilters() {
+        let filtered = unidadesData.filter(u => u.tipo === currentTab);
+        if (statusFilter !== "todos") filtered = filtered.filter(u => u.statusType === statusFilter);
+        if (filtroRuta) filtered = filtered.filter(u => u.ruta === filtroRuta);
+        if (filtroDestino) filtered = filtered.filter(u => u.destino === filtroDestino);
+        if (filtroModulo) filtered = filtered.filter(u => u.modulo === filtroModulo);
+        if (statusFilter === "ultimas_salidas" || statusFilter === "todos") {
+            const salidas = filtered.filter(u=>u.statusType==="ultimas_salidas").sort((a,b)=>(b.timestamp||0)-(a.timestamp||0));
+            const pasos = filtered.filter(u=>u.statusType==="de_paso");
+            filtered = [...salidas, ...pasos];
+        } else if (statusFilter === "de_paso") filtered.sort((a,b)=>(b.pasoTime||0)-(a.pasoTime||0));
+        return filtered;
+    }
+
+    function render() {
+        if (currentTab === "Ajustes") {
+            appContainer.innerHTML = `<div class="settings-panel" style="background:white; border-radius:24px; padding:2rem; max-width:600px; margin:0 auto;">
+                <h3><i class="fas fa-sliders-h" style="color:#78BE20;"></i> Ajustes del sistema</h3>
+                <div class="setting-item" style="display:flex; justify-content:space-between; margin:1rem 0;">
+                    <span><i class="fas fa-moon"></i> Modo oscuro</span>
+                    <label class="toggle-switch" id="darkModeToggle" style="cursor:pointer; width:44px; height:24px; background:#ccd0d5; border-radius:30px; position:relative;">
+                        <span style="position:absolute; left:${darkMode?'21px':'3px'}; top:2px; width:20px; height:20px; background:white; border-radius:50%; transition:0.2s;"></span>
+                    </label>
+                </div>
+                <p style="font-size:0.8rem; color:gray; margin-top:1rem;"><i class="fas fa-info-circle"></i> Los registros son ingresados por administradores. Presiona el botón "Admin" para gestionar unidades y usuarios.</p>
+            </div>`;
+            const toggle = document.getElementById("darkModeToggle");
+            if (toggle) toggle.addEventListener("click", () => toggleDarkMode());
+            return;
+        }
+        const filtered = applyFilters();
+        const rutasUnicas = [...new Set(unidadesData.filter(u=>u.tipo===currentTab).map(u=>u.ruta))].sort();
+        const destinosUnicos = [...new Set(unidadesData.filter(u=>u.tipo===currentTab).map(u=>u.destino).filter(d=>d))].sort();
+        const modulosUnicos = [...new Set(unidadesData.filter(u=>u.tipo===currentTab).map(u=>u.modulo))].sort();
+        let html = `<div class="filters-card">
+            <div class="status-buttons">
+                <div class="status-chip ${statusFilter==='ultimas_salidas'?'active-status':''}" data-status="ultimas_salidas"><i class="fas fa-clock"></i> Últimas salidas</div>
+                <div class="status-chip ${statusFilter==='de_paso'?'active-status':''}" data-status="de_paso"><i class="fas fa-arrow-right"></i> De paso</div>
+                <div class="status-chip ${statusFilter==='todos'?'active-status':''}" data-status="todos"><i class="fas fa-list"></i> Todos</div>
+                <button class="btn-reset" id="resetFiltersBtn">Limpiar filtros</button>
+            </div>
+            <div class="filter-row">
+                <div class="filter-group"><label>Ruta</label><select id="rutaSelect"><option value="">Todas</option>${rutasUnicas.map(r=>`<option ${filtroRuta===r?'selected':''}>${r}</option>`).join('')}</select></div>
+                <div class="filter-group"><label>Destino</label><select id="destinoSelect"><option value="">Todos</option>${destinosUnicos.map(d=>`<option ${filtroDestino===d?'selected':''}>${d}</option>`).join('')}</select></div>
+                <div class="filter-group"><label>Módulo</label><select id="moduloSelect"><option value="">Todos</option>${modulosUnicos.map(m=>`<option ${filtroModulo===m?'selected':''}>${m}</option>`).join('')}</select></div>
+            </div>
+            <div style="margin-top:12px;">${filtered.length} unidades reportadas</div>
+        </div><div class="units-grid">`;
+        if(filtered.length === 0) html += `<div class="empty-message"><i class="fas fa-database"></i> No hay unidades registradas.<br>Los administradores pueden agregar salidas o pasos desde el panel (botón "Admin").</div>`;
+        else filtered.forEach(u => {
+            const isSalida = u.statusType === "ultimas_salidas";
+            const hasLocal = u.isLocalRuta || u.isLocalOrigen || u.isLocalDestino || u.isLocalModulo;
+            const routeColor = getRouteColor(u.modulo);
+            const finalizedClass = u.finalized ? "finalizada" : "";
+            html += `<div class="unit-card ${finalizedClass}"><div class="card-header">
+                        <span class="tipo-badge">${u.tipo}</span>
+                        <span><i class="fas fa-hashtag"></i> ${u.numeroEconomico}</span>
+                    </div>
+                    <div class="card-body">
+                        <div class="info-row"><i class="fas fa-route"></i><span class="info-label">Ruta:</span><span class="route-badge" style="background-color: ${routeColor};">${u.ruta}</span></div>
+                        <div class="info-row"><i class="fas fa-play"></i><span class="info-label">Origen:</span><span>${u.origen}</span></div>`;
+            if (u.destino && u.destino.trim() !== "") {
+                html += `<div class="info-row"><i class="fas fa-flag"></i><span class="info-label">Destino:</span><span>${u.destino}</span></div>`;
+            }
+            html += `<div class="info-row"><i class="fas fa-microchip"></i><span class="info-label">Módulo:</span><span>${u.modulo}</span></div>
+                        <div class="info-row"><span class="${isSalida ? 'status-tag' : 'status-tag paso'}">${isSalida ? 'Última salida' : 'De paso'}</span>${u.finalized ? '<span class="status-tag finalized-tag">Finalizada</span>' : ''}</div>`;
+            if(isSalida && u.horaRegistro) html+=`<div class="hora-info"><i class="fas fa-hourglass-start"></i> Hora de salida: ${u.horaRegistro} hrs</div>`;
+            else if(!isSalida && u.lugarPaso) html+=`<div class="paso-info"><i class="fas fa-location-dot"></i> Visto en: ${u.lugarPaso}  •  ${u.horaPaso} hrs</div>`;
+            if(hasLocal) html+=`<div class="local-warning"><i class="fas fa-info-circle"></i> Servicio local</div>`;
+            html+=`</div></div>`;
+        });
+        html+=`</div>`;
+        appContainer.innerHTML = html;
+        document.getElementById("rutaSelect")?.addEventListener("change",e=>{filtroRuta=e.target.value; render();});
+        document.getElementById("destinoSelect")?.addEventListener("change",e=>{filtroDestino=e.target.value; render();});
+        document.getElementById("moduloSelect")?.addEventListener("change",e=>{filtroModulo=e.target.value; render();});
+        document.querySelectorAll(".status-chip").forEach(ch=>ch.addEventListener("click",()=>{statusFilter=ch.getAttribute("data-status"); render();}));
+        document.getElementById("resetFiltersBtn")?.addEventListener("click",()=>{filtroRuta="";filtroDestino="";filtroModulo="";statusFilter="ultimas_salidas"; render();});
+    }
+
+    function updateClock(){const span=document.querySelector('#liveClock span'); if(span) span.textContent=new Date().toLocaleTimeString('es-MX',{hour12:false});}
+    setInterval(updateClock,1000); updateClock();
+    
+    document.getElementById("adminLoginBtn").addEventListener("click", () => {
+        if (adminLogged) renderAdminPanel();
+        else showAdminLogin();
+        adminModal.classList.add("active");
+    });
+    closeAdmin.addEventListener("click",()=>{adminModal.classList.remove("active"); render();});
+    window.addEventListener("click",(e)=>{if(e.target===adminModal)adminModal.classList.remove("active");});
+
+    function initTabs(){
+        document.querySelectorAll(".tab-btn").forEach(btn=>btn.addEventListener("click",()=>{
+            currentTab=btn.getAttribute("data-tab");
+            if(currentTab!=="Ajustes"){filtroRuta="";filtroDestino="";filtroModulo="";statusFilter="ultimas_salidas";}
+            render();
+            document.querySelectorAll(".tab-btn").forEach(b=>b.classList.remove("active"));
+            btn.classList.add("active");
+        }));
+    }
+    loadUsers();
+    cargarUnidades();
+    loadDarkMode();
+    initTabs();
+    render();
+</script>
+</body>
+</html>
